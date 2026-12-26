@@ -645,8 +645,8 @@ setInterval(()=>document.querySelectorAll("[data-end]").forEach(e=>{const ms=Mat
 let left=28*60+15;
 setInterval(()=>{if(left>0)left--;const f=n=>String(n).padStart(2,"0");byId("timer").textContent=`00 : ${f(left/60|0)} : ${f(left%60)}`},1000);
 render();
-byId("slider").addEventListener("scroll",e=>{const s=e.target,n=Math.round(s.scrollLeft/(s.children[1].offsetLeft-s.children[0].offsetLeft));[...byId("dots").children].forEach((d,i)=>d.classList.toggle("on",i===n))});
-setInterval(()=>{const s=byId("slider"),w=s.firstElementChild.offsetWidth;if(!w)return;const n=(Math.round(s.scrollLeft/s.clientWidth)+1)%s.children.length;s.scrollTo({left:s.children[n].offsetLeft-s.children[0].offsetLeft,behavior:"smooth"})},4000);
+byId("slider").addEventListener("scroll",e=>{const s=e.target;if(s.children.length<2)return;const n=Math.round(s.scrollLeft/(s.children[1].offsetLeft-s.children[0].offsetLeft));[...byId("dots").children].forEach((d,i)=>d.classList.toggle("on",i===n))});
+setInterval(()=>{const s=byId("slider"),w=s.firstElementChild?.offsetWidth;if(!w)return;const n=(Math.round(s.scrollLeft/s.clientWidth)+1)%s.children.length;s.scrollTo({left:s.children[n].offsetLeft-s.children[0].offsetLeft,behavior:"smooth"})},4000);
 </script>
 
 <script>
@@ -724,15 +724,22 @@ onSnapshot(doc(db,"config","shop"),snap=>{removed=snap.data()?.hidden||[];refres
 onSnapshot(doc(db,"config","offers"),s=>{offers=s.data()?.list||{};refreshProducts()},()=>{});
 const extras=s=>s.docs.map(d=>d.data()).sort((a,b)=>(b.createdAt?.toMillis()||0)-(a.createdAt?.toMillis()||0));
 const picture=v=>String(v).startsWith("data:image/");
-onSnapshot(collection(db,"banners"),s=>{
+const fixed=[...document.getElementById("slider").children];
+let gone=[], added=[];
+function drawSlider(){
   const sl=document.getElementById("slider"), dots=document.getElementById("dots");
-  document.querySelectorAll(".extra").forEach(e=>e.remove());
-  extras(s).filter(b=>picture(b.img)).slice(0,5).forEach(b=>{
+  sl.replaceChildren(...fixed.filter((e,i)=>!gone.includes(i)),...added);
+  sl.hidden=!sl.children.length; sl.scrollLeft=0;
+  dots.replaceChildren(...[...sl.children].map((e,i)=>{const d=document.createElement("i");if(!i)d.className="on";return d}));
+}
+onSnapshot(collection(db,"banners"),s=>{
+  added=extras(s).filter(b=>picture(b.img)).slice(0,5).map(b=>{
     const d=document.createElement("div"); d.className="banner extra";
-    const im=new Image(); im.src=b.img; im.alt=""; d.appendChild(im); sl.appendChild(d);
-    if(dots&&dots.lastElementChild){const dot=dots.lastElementChild.cloneNode(false);dot.className="extra";dots.appendChild(dot)}
+    const im=new Image(); im.src=b.img; im.alt=""; d.appendChild(im); return d;
   });
+  drawSlider();
 },()=>{});
+onSnapshot(doc(db,"config","slides"),s=>{gone=s.data()?.hidden||[];drawSlider()},()=>{});
 onSnapshot(collection(db,"notices"),s=>{
   let box=document.getElementById("notices");
   if(!box){box=document.createElement("div");box.id="notices";document.querySelector("#home .search").after(box)}
@@ -773,7 +780,7 @@ if(!matchMedia("(prefers-reduced-motion:reduce)").matches){
   sl.addEventListener("touchstart",()=>held=Date.now(),{passive:true});
   setInterval(()=>{
     if(!sl.offsetParent||Date.now()-held<8000)return;
-    const step=sl.children[0].offsetWidth, end=sl.scrollLeft+sl.clientWidth>=sl.scrollWidth-10;
+    const step=sl.children[0]?.offsetWidth, end=sl.scrollLeft+sl.clientWidth>=sl.scrollWidth-10;
     sl.scrollTo({left:end?0:sl.scrollLeft+step,behavior:"smooth"});
   },4000);
 }
