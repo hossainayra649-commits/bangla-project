@@ -765,7 +765,8 @@ onSnapshot(collection(db,"notices"),s=>{
     return d;
   }));
 },()=>{});
-let confirmedAt={};
+let confirmedAt={}, removedOrders=[];
+onSnapshot(doc(db,"config","removed"),s=>{removedOrders=s.data()?.ids||[]},()=>{});
 onSnapshot(doc(db,"config","confirmed"),s=>{confirmedAt=s.data()?.at||{}},()=>{});
 onSnapshot(doc(db,"config","videos"),s=>{videos=Object.fromEntries((s.data()?.list||[]).map(v=>[v.n,v.u]));refreshProducts()},()=>{});
 window.shop={
@@ -784,7 +785,7 @@ window.shop={
     return snap.docs.map(d=>{
       const o=d.data(), t=o.createdAt?o.createdAt.toMillis():Date.now();
       return {...o,id:d.id,createdAt:t,when:new Date(t).toLocaleString("bn-BD"),confirmed:!!confirmedAt[d.id]};
-    }).filter(o=>admin||!confirmedAt[o.id]||Date.now()-confirmedAt[o.id]<3*86400000).sort((a,b)=>b.createdAt-a.createdAt);
+    }).filter(o=>admin||(o.status!=="বাতিল"&&!removedOrders.includes(o.id)&&Date.now()-o.createdAt<3*86400000)).sort((a,b)=>b.createdAt-a.createdAt);
   },
   edit:(id,d)=>updateDoc(doc(db,"orders",id),{
     name:d.name,phone:d.phone,district:d.district,upazila:d.upazila,street:d.street,address:d.address,delivery:d.delivery,total:d.total
