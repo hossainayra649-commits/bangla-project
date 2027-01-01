@@ -390,6 +390,7 @@ nav button.on svg{animation:bump2 .5s}
 </style>
 
 <style>#mynote{position:fixed;left:12px;right:12px;top:12px;max-width:406px;margin:auto;z-index:65;background:#fff;color:#14352a;border-left:6px solid #008000;border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px #0004;font-family:"Hind Siliguri",sans-serif;animation:up .4s ease-out}#mynote b{color:#066a32}#mynote p{margin:6px 0 10px;white-space:pre-line;overflow-wrap:anywhere;max-height:40vh;overflow:auto}#mynote button{border:0;border-radius:8px;background:#008000;color:#fff;font:700 14px "Hind Siliguri",sans-serif;padding:8px 18px}</style>
+<style>#rsum{font-weight:700;color:#066a32}.rev{border:1px solid #e3efe6;border-radius:12px;padding:10px 12px;margin:8px 0}.rev span{color:#f5a400;white-space:nowrap}.rev p{margin:4px 0;white-space:pre-line;overflow-wrap:anywhere}.rev small{color:#6b7f74}.rev button{float:right;border:0;background:none;color:#d5202c;font:inherit}#rform form{display:grid;gap:8px;margin-top:10px}#rform textarea{width:100%;box-sizing:border-box;border:1px solid #cfe5d8;border-radius:10px;padding:10px;font:inherit}.rstars button{border:0;background:none;font-size:32px;color:#cfd8d2;padding:0 4px}.rstars button.on{color:#f5a400}.rsend{border:0;border-radius:10px;background:#008000;color:#fff;font:700 15px "Hind Siliguri",sans-serif;padding:11px}.rin{width:100%;margin-top:8px}</style>
 </head>
 <body class="in loading">
 <div id="splash" role="status"><div class="ring"><div class="badge"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 22v-5a10 10 0 0 1 20 0v5" fill="none" stroke="#065f31" stroke-width="5" stroke-linecap="round"/><rect x="10" y="20" width="44" height="38" rx="9" fill="#008000"/><text x="32" y="50" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="30" fill="#fff">P</text></svg></div></div>
@@ -770,6 +771,39 @@ function gallery(i,list){
   t.innerHTML=list.length>1?list.map((s,k)=>`<img src="${s}" alt="" class="${k?"":"on"}" onclick="byId('gal').scrollTo({left:${k}*byId('gal').clientWidth,behavior:'smooth'})">`).join(""):"";
   g.onscroll=()=>{const n=Math.round(g.scrollLeft/g.clientWidth);[...t.children].forEach((x,k)=>x.classList.toggle("on",k===n))};
 }
+const stars=n=>"★".repeat(n)+"☆".repeat(5-n);
+function startReviews(name){
+  let mine=null, filled=false;
+  const form=()=>{
+    const box=byId("rform");if(!box)return;
+    const u=window.shop?.user?.();
+    if(!u){box.innerHTML='<button type="button" class="dline rin">রিভিউ দিতে Google দিয়ে লগইন করুন</button>';
+      box.firstChild.onclick=()=>window.shop?.google?.().then(()=>{filled=false;off?.();off=listen()});return}
+    let pick=mine?.stars||0;filled=true;
+    box.innerHTML=`<form><b>${mine?"আপনার রিভিউ বদলান":"আপনার রিভিউ দিন"}</b><div class="rstars">${[1,2,3,4,5].map(n=>`<button type="button" aria-label="${n} স্টার">★</button>`).join("")}</div><textarea rows="3" maxlength="500" placeholder="পণ্যটা কেমন লেগেছে?"></textarea><button class="rsend">রিভিউ পাঠান</button><small></small></form>`;
+    const f=box.firstChild, b=[...f.querySelectorAll(".rstars button")], t=f.querySelector("textarea"), msg=f.querySelector("small");
+    const paint=()=>b.forEach((x,k)=>x.classList.toggle("on",k<pick));
+    b.forEach((x,k)=>x.onclick=()=>{pick=k+1;paint()});paint();t.value=mine?.text||"";
+    f.onsubmit=e=>{e.preventDefault();
+      if(!pick)return msg.textContent="আগে স্টার বেছে নিন।";
+      if(!t.value.trim())return msg.textContent="দুই-এক কথা লিখুন।";
+      msg.textContent="পাঠানো হচ্ছে…";
+      window.shop.review(name,pick,t.value.trim()).then(()=>{const m=f.querySelector("small");if(m)m.textContent="ধন্যবাদ! আপনার রিভিউ যোগ হয়েছে।"}).catch(()=>msg.textContent="পাঠানো যায়নি, আবার চেষ্টা করুন।")};
+  };
+  const show=list=>{
+    const box=byId("rlist");if(!box)return;
+    list.sort((a,b)=>b.time-a.time);
+    byId("rsum").textContent=list.length?`★ ${(list.reduce((s,r)=>s+r.stars,0)/list.length).toFixed(1)} (${list.length.toLocaleString("bn-BD")}টি রিভিউ)`:"এখনো কোনো রিভিউ নেই।";
+    box.innerHTML=list.map(r=>`<div class="rev"><b>${esc(r.name)}</b> <span>${stars(r.stars)}</span><p>${esc(r.text)}</p><small>${new Date(r.time).toLocaleDateString("bn-BD")}</small>${r.own?'<button type="button">মুছুন</button>':""}</div>`).join("");
+    box.querySelectorAll(".rev button").forEach(x=>x.onclick=()=>{if(confirm("আপনার রিভিউ মুছবেন?"))window.shop.unreview(name).then(()=>{mine=null;form()})});
+    const own=list.find(r=>r.own)||null, first=!mine&&own;mine=own;
+    const t=byId("rform")?.querySelector("textarea");
+    if(!filled||(first&&t&&!t.value))form();
+  };
+  const listen=()=>window.shop?.reviews?.(name,show);
+  let off=listen();form();
+  return ()=>off?.();
+}
 function openDetail(i){
   const p=products[i];if(!p)return;
   const again=!!(history.state&&history.state.detail);
@@ -782,13 +816,16 @@ function openDetail(i){
     <div class="dbody"><h3>${esc(p.name)}</h3>${sold?`<span class="sold">বিক্রি: ${sold.toLocaleString("bn-BD")} পিস</span>`:""}<div class="dprice">${money(p.price)}${p.old?`<s>${money(p.old)}</s>`:""}${p.off?`<em>-${p.off}%</em>`:""}</div>
     <div class="drow"><button type="button" class="dline" id="dwish">${wish.includes(i)?"♥ উইশলিস্টে আছে":"♡ উইশলিস্টে রাখুন"}</button><button type="button" class="dline" onclick="share(${i})">↗ বন্ধুকে শেয়ার</button></div>
     <h4>বিবরণ</h4><p>${esc(text)}</p></div>
+    <div class="dbody" id="revs"><h4>ক্রেতাদের রিভিউ</h4><p id="rsum">এখনো কোনো রিভিউ নেই।</p><div id="rlist"></div><div id="rform"></div></div>
     <div class="dmore"><h4>আপনি পছন্দ করতে পারেন</h4><div>${products.map((q,j)=>[q,j]).filter(([q,j])=>q&&j!==i&&!removed.includes(q.name)).sort(([a],[b])=>(b.cat===p.cat)-(a.cat===p.cat)).map(([q,j])=>`<button type="button" onclick="openDetail(${j})"><img src="${q.img}" alt=""><span>${esc(q.name)}</span><b>${money(q.price)}</b></button>`).join("")}</div></div>
     <div class="dact"><div class="dq"><b id="qtotal">${money(p.price)}</b><div class="step"><button type="button" onclick="setQty(${i},qtyNow-1)">−</button><i id="qnum">1</i><button type="button" onclick="setQty(${i},qtyNow+1)">+</button></div></div>
     <div class="drow"><button type="button" class="dline dput" onclick="putCart(${i})">কার্টে রাখুন</button><button type="button" class="dbuy" onclick="buyNow(${i})">অর্ডার করুন</button></div></div></div>`;
   d.querySelector("#dwish").onclick=e=>{toggleWish(i);e.target.textContent=wish.includes(i)?"♥ উইশলিস্টে আছে":"♡ উইশলিস্টে রাখুন"};
   document.body.appendChild(d);
   gallery(i,[p.img]);
-  unPhotos=window.shop?.photos?.(p.name,list=>gallery(i,[p.img,...list]))||null;
+  const offPhotos=window.shop?.photos?.(p.name,list=>gallery(i,[p.img,...list]));
+  const offRevs=startReviews(p.name);
+  unPhotos=()=>{offPhotos?.();offRevs?.()};
   try{if(!again)history.pushState({detail:1},"")}catch(e){}
 }
 function flyToWish(img){
@@ -963,7 +1000,7 @@ function mode(reg){
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,GoogleAuthProvider,signInWithPopup,signOut,signInAnonymously} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import {getFirestore,onSnapshot,collection,addDoc,getDocs,doc,updateDoc,query,where,orderBy,serverTimestamp,setDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import {getFirestore,onSnapshot,collection,addDoc,getDocs,doc,updateDoc,query,where,orderBy,serverTimestamp,setDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const app=initializeApp({
   apiKey:"AIzaSyDMEOhUX0M1ImgP8QDMU0SPClmYKpkKwXo",
@@ -1087,6 +1124,9 @@ window.shop={
   photo:()=>fa.currentUser&&!fa.currentUser.isAnonymous&&/^https:\/\//.test(fa.currentUser.photoURL||"")?fa.currentUser.photoURL:"",
   google:()=>signInWithPopup(fa,new GoogleAuthProvider()).then(()=>{closePanel();popup("লগইন সফল হয়েছে",true)}).catch(e=>popup("লগইন হয়নি: "+(e.code||"সমস্যা হয়েছে")+"। Chrome-এ খুলে আবার চেষ্টা করুন।")),
   photos:(name,f)=>onSnapshot(doc(db,"config","ph_"+encodeURIComponent(name)),s=>f((s.data()?.imgs||[]).filter(picture)),()=>{}),
+  reviews:(name,f)=>onSnapshot(query(collection(db,"reviews"),where("product","==",name)),s=>f(s.docs.map(d=>d.data()).filter(r=>r.product===name&&r.stars>=1&&r.stars<=5).map(r=>({name:String(r.name),text:String(r.text),stars:Math.round(r.stars),time:r.at?.toMillis?.()??r.at??Date.now(),own:r.uid===fa.currentUser?.uid}))),()=>{}),
+  review:(name,n,text)=>{const u=fa.currentUser;return setDoc(doc(db,"reviews",u.uid+"_"+encodeURIComponent(name)),{uid:u.uid,product:name,name:(u.displayName||"ক্রেতা").slice(0,60),stars:n,text:text.slice(0,500),at:serverTimestamp()})},
+  unreview:name=>deleteDoc(doc(db,"reviews",fa.currentUser.uid+"_"+encodeURIComponent(name))),
   user:()=>{const u=fa.currentUser;return u&&!u.isAnonymous?{name:u.displayName||u.email.split("@")[0],email:u.email,photo:u.photoURL,admin:isAdmin()}:null},
   place:async o=>{
     const u=fa.currentUser||(await signInAnonymously(fa)).user;
